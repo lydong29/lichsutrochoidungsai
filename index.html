@@ -1,0 +1,877 @@
+
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lật Mảnh Ghép Lịch Sử - Công Cuộc Đổi Mới (1986 - Nay)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phông chữ Be Vietnam Pro hỗ trợ tiếng Việt tuyệt đẹp -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Thư viện Font Awesome cho biểu tượng -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Thư viện Canvas Confetti cho hiệu ứng pháo hoa chiến thắng -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #fef3c7 100%);
+            min-height: 100vh;
+        }
+
+        /* Hiệu ứng lật thẻ 3D cho ô chữ cái */
+        .tile-perspective {
+            perspective: 800px;
+        }
+
+        .tile-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .tile-flipped .tile-inner {
+            transform: rotateY(180deg);
+        }
+
+        .tile-front, .tile-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.6rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        .tile-front {
+            background: linear-gradient(145deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            border: 2px solid #93c5fd;
+        }
+
+        .tile-back {
+            background: linear-gradient(145deg, #f59e0b, #d97706);
+            color: #ffffff;
+            transform: rotateY(180deg);
+            border: 2px solid #fde68a;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        /* Hiệu ứng rung nhẹ khi trả lời sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Hiệu ứng nổi bật khi mới mở ô chữ */
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+
+        .tile-highlight .tile-back {
+            animation: pulseGlow 1.2s ease-out;
+        }
+
+        /* Nút bấm game có chiều sâu */
+        .btn-3d {
+            transition: all 0.15s ease;
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(2px);
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+    <!-- Thanh tiêu đề & thống kê trên cùng -->
+    <header class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-30 border-b border-blue-100">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-amber-500 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-star text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-blue-900 leading-tight">
+                        Lật Mảnh Ghép Lịch Sử
+                    </h1>
+                    <p class="text-xs font-medium text-slate-500">Công Cuộc Đổi Mới (1986 - Nay) • Lịch Sử 12</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Bộ đếm chữ cái đã mở -->
+                <div class="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <i class="fa-solid fa-key text-amber-500"></i>
+                    <span class="text-xs sm:text-sm font-bold text-amber-800">
+                        <span id="revealed-count">0</span>/20 chữ cái
+                    </span>
+                </div>
+                <!-- Điểm số -->
+                <div class="bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-blue-600"></i>
+                    <span class="text-xs sm:text-sm font-bold text-blue-800">
+                        <span id="score-count">0</span> điểm
+                    </span>
+                </div>
+                <!-- Nút Chơi lại / Xáo trộn -->
+                <button onclick="resetGame()" title="Chơi lại & xáo trộn thứ tự" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">Chơi lại</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 mt-6 space-y-6">
+
+        <!-- KHU VỰC TỪ KHOÁ BÍ MẬT (20 CHỮ CÁI) -->
+        <section class="bg-white/95 rounded-2xl shadow-lg border border-blue-100 p-4 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Ô đáp án bí mật</span>
+                    <span class="text-xs sm:text-sm text-slate-500 font-medium">(20 chữ cái • Gồm 6 từ)</span>
+                </div>
+                <span class="text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
+                    <i class="fa-solid fa-lightbulb mr-1"></i> Trả lời đúng 1 ý Đúng/Sai để lật mở 1 chữ cái ngẫu nhiên
+                </span>
+            </div>
+
+            <!-- Lưới hiển thị các từ của từ khóa bí mật -->
+            <div id="keyword-board" class="flex flex-wrap justify-center gap-x-4 sm:gap-x-7 gap-y-3 py-4 px-2 bg-slate-50 rounded-xl border border-slate-200">
+                <!-- Các ô chữ cái sẽ được render bằng JavaScript -->
+            </div>
+
+            <!-- Khu vực đoán ô đáp án -->
+            <form id="guess-form" onsubmit="handleGuess(event)" class="mt-5 flex flex-col sm:flex-row gap-2.5 max-w-2xl mx-auto">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-pen-to-square absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input 
+                        type="text" 
+                        id="guess-input" 
+                        placeholder="Nhập đáp án bí mật (có dấu hoặc không dấu)..." 
+                        autocomplete="off"
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-blue-200 focus:border-blue-500 focus:outline-none text-sm sm:text-base font-medium uppercase placeholder:normal-case placeholder:font-normal transition"
+                    >
+                </div>
+                <button type="submit" id="guess-btn" class="btn-3d bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-700 hover:to-amber-600 text-white font-bold px-6 py-2.5 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-bolt"></i>
+                    Đoán Ô Đáp Án
+                </button>
+            </form>
+            <div id="guess-feedback" class="text-center text-sm font-semibold mt-2 min-h-[20px]"></div>
+        </section>
+
+        <!-- KHU VỰC CHỌN CÂU HỎI (5 NÚT LỚN) -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm sm:text-base font-bold text-slate-700 uppercase tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group text-blue-600"></i>
+                    Chọn câu hỏi Đúng / Sai
+                </h2>
+                <span class="text-xs text-slate-500">Mỗi câu gồm 4 ý (a, b, c, d)</span>
+            </div>
+            <div id="question-tabs" class="grid grid-cols-5 gap-2 sm:gap-3">
+                <!-- 5 nút Câu 1 -> Câu 5 render bằng JS -->
+            </div>
+        </section>
+
+        <!-- KHU VỰC HIỂN THỊ NỘI DUNG CÂU HỎI & 4 Ý ĐÚNG/SAI -->
+        <section id="question-panel" class="bg-white rounded-2xl shadow-lg border border-blue-100 overflow-hidden">
+            <!-- Tiêu đề câu hỏi -->
+            <div class="bg-gradient-to-r from-blue-700 to-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span id="q-badge" class="bg-white/20 px-3 py-1 rounded-lg font-extrabold text-sm">Câu 1</span>
+                    <span id="q-source" class="text-xs sm:text-sm text-blue-100 font-medium"></span>
+                </div>
+                <span id="q-progress" class="text-xs font-bold bg-amber-400 text-amber-950 px-2.5 py-1 rounded-full">0/4 ý</span>
+            </div>
+
+            <div class="p-4 sm:p-6 space-y-5">
+                <!-- Đoạn tư liệu lịch sử -->
+                <div class="bg-amber-50/80 border-l-4 border-amber-500 rounded-r-xl p-4 sm:p-5">
+                    <div class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-open"></i> Đoạn tư liệu lịch sử
+                    </div>
+                    <p id="q-passage" class="text-sm sm:text-base text-slate-800 leading-relaxed italic"></p>
+                </div>
+
+                <!-- Danh sách 4 ý a, b, c, d -->
+                <div id="q-statements" class="space-y-3">
+                    <!-- Render bằng JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL CHÚC MỪNG CHIẾN THẮNG -->
+    <div id="win-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 text-center transform transition-all border-4 border-amber-400">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-amber-300 to-red-500 flex items-center justify-center text-white text-4xl shadow-lg">
+                <i class="fa-solid fa-crown"></i>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-red-600 mb-2">CHIẾN THẮNG!</h2>
+            <p class="text-slate-600 text-sm sm:text-base mb-4">
+                Chúc mừng bạn đã giải mã thành công ô từ khóa bí mật của bài học:
+            </p>
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl py-3 px-4 mb-5">
+                <p class="text-lg sm:text-xl font-extrabold text-amber-800 tracking-wide">
+                    TIẾN LÊN CHỦ NGHĨA XÃ HỘI
+                </p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-6 text-sm">
+                <div class="bg-blue-50 rounded-xl p-3">
+                    <div class="text-slate-500 text-xs">Tổng điểm</div>
+                    <div id="win-score" class="text-xl font-extrabold text-blue-700">0</div>
+                </div>
+                <div class="bg-emerald-50 rounded-xl p-3">
+                    <div class="text-slate-500 text-xs">Số chữ cái mở</div>
+                    <div class="text-xl font-extrabold text-emerald-700">20 / 20</div>
+                </div>
+            </div>
+            <button onclick="resetGame()" class="w-full btn-3d bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-rotate-right"></i> Chơi lại ván mới
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DỮ LIỆU TỪ KHOÁ BÍ MẬT & 5 CÂU HỎI
+        // ==========================================
+        const KEYWORD_WORDS = ["TIẾN", "LÊN", "CHỦ", "NGHĨA", "XÃ", "HỘI"];
+        // Tổng đúng 20 chữ cái: T-I-Ế-N (4) + L-Ê-N (3) + C-H-Ủ (3) + N-G-H-Ĩ-A (5) + X-Ã (2) + H-Ộ-I (3) = 20
+        const FULL_ANSWER_ACCENTED = "TIẾN LÊN CHỦ NGHĨA XÃ HỘI";
+        const FULL_ANSWER_NORMALIZED = "TIEN LEN CHU NGHIA XA HOI";
+
+        const BASE_QUESTIONS = [
+            {
+                id: 1,
+                source: "Bài 11 - Câu 1 (SGK Lịch sử 12, Kết nối tri thức, trang 66)",
+                passage: "“Từ năm 1986 đến nay, Việt Nam đạt tốc độ tăng trưởng GDP trên 6%/năm (năm 2020, 2021 do ảnh hưởng nặng nề của đại dịch Covid – 19, mức tăng trưởng GDP lần lượt chỉ đạt 2,91 % và 2,59% nhưng vẫn là mức tăng trưởng dương và Việt Nam vẫn thuộc nhóm nước có tốc độ tăng trưởng cao nhất trong khu vực và trên thế giới). Năm 2022, GDP của Việt Nam tăng 8,02% so với năm trước. Quy mô nền kinh tế được mở rộng đáng kể”.",
+                statements: [
+                    {
+                        label: "a",
+                        text: "Từ khi tiến hành đổi mới, tốc độ tăng trưởng GDP của Việt Nam luôn dương.",
+                        answer: true,
+                        explanation: "Ngay cả trong hai năm chịu ảnh hưởng nặng nề bởi dịch Covid-19 là 2020-2021, tăng trưởng vẫn dương."
+                    },
+                    {
+                        label: "b",
+                        text: "Tốc độ tăng trưởng kinh tế của các quốc gia không bị chi phối bởi hoàn cảnh quốc tế.",
+                        answer: false,
+                        explanation: "Thực tế đại dịch Covid-19 đã làm tốc độ tăng trưởng GDP của Việt Nam giảm mạnh còn 2,91% và 2,59%."
+                    },
+                    {
+                        label: "c",
+                        text: "Từ những số liệu về tốc độ tăng trưởng GDP và quy mô nền kinh tế, có thể nhận thấy công cuộc Đổi mới đã tạo ra những chuyển biến tích cực, góp phần nâng cao tiềm lực kinh tế của Việt Nam.",
+                        answer: true,
+                        explanation: "Tốc độ tăng trưởng trung bình trên 6%/năm và quy mô nền kinh tế mở rộng đáng kể."
+                    },
+                    {
+                        label: "d",
+                        text: "Việc duy trì tốc độ tăng trưởng GDP dương trong giai đoạn 2020–2021 chứng tỏ nền kinh tế Việt Nam không chịu tác động đáng kể từ đại dịch Covid-19.",
+                        answer: false,
+                        explanation: "Việt Nam vẫn chịu ảnh hưởng nặng nề khiến mức tăng trưởng giảm từ trên 6% xuống còn 2,91% và 2,59%."
+                    }
+                ]
+            },
+            {
+                id: 2,
+                source: "Bài 11 - Câu 2 (SGK Lịch sử 12, Kết nối tri thức, trang 70)",
+                passage: "“Tính đến năm 2022, Việt Nam đã có quan hệ quốc phòng với hơn 100 quốc gia, cử 33 Cơ quan Tùy viên Quốc phòng thường trú tại các nước và Liên hợp quốc. Mặt khác, 52 quốc gia đã đặt Cơ quan Tùy viên Quốc phòng, Tùy viên Quân sự tại Việt Nam. Trên bình diện đa phương, Việt Nam chủ động tham gia và đề xuất sáng kiến tại các diễn đàn hợp tác quốc phòng đa phương trong khu vực và trên thế giới. Trong lĩnh vực gìn giữ hòa bình và hợp tác khắc phục hậu quả chiến tranh, Việt Nam cũng đạt được nhiều kết quả quan trọng.”",
+                statements: [
+                    {
+                        label: "a",
+                        text: "Tư liệu nói về thành tựu trong hoạt động đối ngoại quốc phòng của Việt Nam.",
+                        answer: true,
+                        explanation: "Các số liệu đều xoay quanh quan hệ quốc phòng, Tùy viên Quốc phòng và diễn đàn hợp tác quốc phòng."
+                    },
+                    {
+                        label: "b",
+                        text: "Việt Nam tham gia sáng lập và triển khai hoạt động giữ gìn hòa bình quốc tế.",
+                        answer: false,
+                        explanation: "Việt Nam chỉ chủ động tham gia và đóng góp tích cực, không phải nước sáng lập hoạt động gìn giữ hòa bình quốc tế."
+                    },
+                    {
+                        label: "c",
+                        text: "Việc Việt Nam mở rộng quan hệ quốc phòng với hơn 100 quốc gia đến năm 2022 cho thấy đường lối đối ngoại quốc phòng đã góp phần tăng cường vị thế và mở rộng không gian hợp tác quốc tế của Việt Nam.",
+                        answer: true,
+                        explanation: "Chính xác! Quan hệ đối ngoại quốc phòng rộng mở nâng cao uy tín và vị thế quốc gia."
+                    },
+                    {
+                        label: "d",
+                        text: "Từ việc chủ động tham gia các diễn đàn quốc phòng đa phương và đóng góp vào hoạt động gìn giữ hòa bình, có thể thấy đối ngoại quốc phòng là một trong những phương thức góp phần bảo vệ môi trường hòa bình, ổn định để phục vụ lợi ích quốc gia.",
+                        answer: true,
+                        explanation: "Chính xác! Đối ngoại quốc phòng giúp bảo vệ Tổ quốc từ sớm, từ xa bằng biện pháp hòa bình."
+                    }
+                ]
+            },
+            {
+                id: 3,
+                source: "Bài 11 - Câu 4 (Văn kiện Đại hội XIII của Đảng, Tập I, 2021)",
+                passage: "“Nhìn lại 35 năm thực hiện công cuộc Đổi mới, 30 năm thực hiện Cương lĩnh xây dựng đất nước trong thời kì quá độ lên chủ nghĩa xã hội, lí luận về đường lối đổi mới, về chủ nghĩa xã hội và con đường đi lên chủ nghĩa xã hội của Việt Nam ngày càng hoàn thiện và từng bước được hiện thực hóa. Đất nước đã đạt được những thành tựu to lớn, có ý nghĩa lịch sử, phát triển mạnh mẽ, toàn diện so với những năm trước đổi mới. Quy mô, trình độ nền kinh tế được nâng lên. Đời sống nhân dân cả về vật chất và tinh thần được cải thiện rõ rệt. Đất nước ta chưa bao giờ có được cơ đồ, tiềm lực, vị thế và uy tín quốc tế như ngày nay”.",
+                statements: [
+                    {
+                        label: "a",
+                        text: "Thành tựu của công cuộc Đổi mới đã chứng minh đường lối đổi mới đất nước của Đảng Cộng sản Việt Nam là đúng đắn và ngày càng được hoàn thiện.",
+                        answer: true,
+                        explanation: "Chính xác! Thực tiễn 35 năm Đổi mới khẳng định tính đúng đắn của đường lối do Đảng đề ra."
+                    },
+                    {
+                        label: "b",
+                        text: "Lý luận về con đường đi lên chủ nghĩa xã hội đã được Đảng Cộng sản Việt Nam hoàn thiện ngay từ khi bắt đầu thực hiện đường lối đổi mới.",
+                        answer: false,
+                        explanation: "Lý luận ngày càng hoàn thiện qua quá trình thực hiện, không phải hoàn thiện ngay từ ban đầu."
+                    },
+                    {
+                        label: "c",
+                        text: "Một trong những ý nghĩa quan trọng về thành tựu của Đổi mới ở Việt Nam là không ngừng nâng cao vị thế và sức mạnh tổng hợp của quốc gia.",
+                        answer: true,
+                        explanation: "Chính xác! “Đất nước ta chưa bao giờ có được cơ đồ, tiềm lực, vị thế và uy tín quốc tế như ngày nay”."
+                    },
+                    {
+                        label: "d",
+                        text: "Cương lĩnh xây dựng đất nước trong thời kì quá độ lên chủ nghĩa xã hội là Cương lĩnh chính trị đầu tiên trong lịch sử của Đảng Cộng sản Việt Nam, đặt cơ sở cho đổi mới đất nước.",
+                        answer: false,
+                        explanation: "Cương lĩnh chính trị đầu tiên là năm 1930 do Nguyễn Ái Quốc soạn thảo."
+                    }
+                ]
+            },
+            {
+                id: 4,
+                source: "Bài 10 - Câu 2 (Nghị quyết Đại hội VI, Văn kiện Đảng toàn tập, tập 47)",
+                passage: "“Đổi mới cơ chế quản lý kinh tế nhằm tạo ra động lực thúc đẩy các đơn vị kinh tế và quần chúng lao động hăng hái phát triển sản xuất, nâng cao năng suất, chất lượng và hiệu quả kinh tế. Kiên quyết xóa bỏ cơ chế tập trung, quan liêu bao cấp, thiết lập và hình thành đồng bộ cơ chế kế hoạch hóa theo phương thức hạch toán kinh doanh xã hội chủ nghĩa, đúng nguyên tắc tập trung dân chủ”.",
+                statements: [
+                    {
+                        label: "a",
+                        text: "Trong đổi mới, Đảng chủ trương xây dựng nền kinh tế kế hoạch hóa tập trung.",
+                        answer: false,
+                        explanation: "Đảng chủ trương kiên quyết xóa bỏ cơ chế tập trung, quan liêu bao cấp."
+                    },
+                    {
+                        label: "b",
+                        text: "Để nâng cao năng suất, chất lượng và hiệu quả kinh tế, Việt Nam cần đổi mới cơ chế quản lý.",
+                        answer: true,
+                        explanation: "Chính xác! Đoạn tư liệu nêu rõ mục tiêu của việc đổi mới cơ chế quản lý kinh tế."
+                    },
+                    {
+                        label: "c",
+                        text: "Đổi mới đất nước là một tất yếu khách quan của sự nghiệp xây dựng chủ nghĩa xã hội.",
+                        answer: true,
+                        explanation: "Chính xác! Đổi mới là yêu cầu cấp thiết nhằm đưa đất nước thoát khỏi khủng hoảng và phát triển."
+                    },
+                    {
+                        label: "d",
+                        text: "Không thay đổi mục tiêu xã hội chủ nghĩa là nguyên tắc cơ bản của đường lối đổi mới.",
+                        answer: true,
+                        explanation: "Chính xác! Đổi mới không phải là thay đổi mục tiêu XHCN mà làm cho mục tiêu ấy thực hiện hiệu quả hơn."
+                    }
+                ]
+            },
+            {
+                id: 5,
+                source: "Bài 10 - Câu 3 (Đại cương Lịch sử Việt Nam, 2004)",
+                passage: "“Chúng ta đã triển khai tích cực và năng động đường lối đối ngoại độc lập tự chủ, đa phương hóa, đa dạng hóa. Khôi phục và mở rộng quan hệ hữu nghị, hợp tác nhiều mặt với Trung Quốc, tăng cường quan hệ hữu nghị, đoàn kết với Lào, xây dựng quan hệ láng giềng tốt với Campuchia; phát triển quan hệ với các nước trong khu vực, trở thành thành viên đầy đủ của tổ chức ASEAN; [...] bình thường hóa quan hệ với Mỹ; thiết lập và mở rộng quan hệ với nhiều nước Nam Á, Nam Thái Bình Dương, Trung Đông, châu Phi và Mĩ Latinh...”.",
+                statements: [
+                    {
+                        label: "a",
+                        text: "Đoạn tư liệu thể hiện quan điểm của Đảng về vấn đề hợp tác: “Việt Nam muốn làm bạn với tất cả các nước trong cộng đồng thế giới”.",
+                        answer: true,
+                        explanation: "Chính xác! Đây là phương châm đối ngoại đa phương hóa, đa dạng hóa của Việt Nam."
+                    },
+                    {
+                        label: "b",
+                        text: "Việt Nam luôn xác định đối tượng ngoại giao chủ yếu là các nước xã hội chủ nghĩa.",
+                        answer: false,
+                        explanation: "Việt Nam thực hiện đa phương hóa, đa dạng hóa, hợp tác với tất cả các nước không phân biệt chế độ chính trị."
+                    },
+                    {
+                        label: "c",
+                        text: "Việc đa dạng hóa, đa phương hóa quan hệ kinh tế quốc tế giúp Việt Nam tránh lệ thuộc vào một thị trường, một đối tác cụ thể.",
+                        answer: true,
+                        explanation: "Chính xác! Mở rộng nhiều đối tác giúp nâng cao tính độc lập, tự chủ của nền kinh tế."
+                    },
+                    {
+                        label: "d",
+                        text: "Việc Việt Nam gia nhập ASEAN năm 1995 đã góp phần mở rộng quan hệ đối ngoại, tăng cường vị thế của Việt Nam ở khu vực Đông Nam Á.",
+                        answer: true,
+                        explanation: "Chính xác! Sự kiện gia nhập ASEAN đánh dấu bước ngoặt quan trọng trong hội nhập khu vực của Việt Nam."
+                    }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 2. BIẾN TRẠNG THÁI TRÒ CHƠI
+        // ==========================================
+        let questions = [];
+        let activeQuestionIndex = 0;
+        let tileIndices = []; // Danh sách index từ 0 đến 19
+        let revealedTiles = new Set(); // Các ô chữ cái đã mở
+        let answeredState = {}; // Lưu trạng thái đã trả lời của từng ý: { "qIndex-sIndex": { userChoice, isCorrect } }
+        let score = 0;
+        let isWon = false;
+
+        // Khởi tạo AudioContext cho âm thanh (Web Audio API)
+        let audioCtx = null;
+        function playSound(type) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                if (type === 'correct') {
+                    // Âm thanh ting-ting vui vẻ khi trả lời đúng
+                    const osc1 = audioCtx.createOscillator();
+                    const gain1 = audioCtx.createGain();
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(523.25, now); // C5
+                    osc1.frequency.exponentialRampToValueAtTime(659.25, now + 0.12); // E5
+                    gain1.gain.setValueAtTime(0.18, now);
+                    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc1.connect(gain1);
+                    gain1.connect(audioCtx.destination);
+                    osc1.start(now);
+                    osc1.stop(now + 0.35);
+
+                    const osc2 = audioCtx.createOscillator();
+                    const gain2 = audioCtx.createGain();
+                    osc2.type = 'triangle';
+                    osc2.frequency.setValueAtTime(783.99, now + 0.1); // G5
+                    gain2.gain.setValueAtTime(0.12, now + 0.1);
+                    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc2.connect(gain2);
+                    gain2.connect(audioCtx.destination);
+                    osc2.start(now + 0.1);
+                    osc2.stop(now + 0.4);
+                } else if (type === 'wrong') {
+                    // Âm thanh trầm báo sai
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(160, now + 0.25);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'win') {
+                    // Hợp âm chúc mừng chiến thắng
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                        gain.gain.setValueAtTime(0.16, now + i * 0.1);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.6);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.1);
+                        osc.stop(now + i * 0.1 + 0.6);
+                    });
+                }
+            } catch (e) {
+                // Bỏ qua nếu trình duyệt chặn âm thanh
+            }
+        }
+
+        // Hàm chuẩn hóa chuỗi tiếng Việt để so sánh không dấu
+        function removeVietnameseTones(str) {
+            return str
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toUpperCase();
+        }
+
+        // Hàm xáo trộn mảng
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // ==========================================
+        // 3. KHỞI TẠO & RENDER GIAO DIỆN
+        // ==========================================
+        function initGame(shuffle = false) {
+            questions = shuffle ? shuffleArray(BASE_QUESTIONS) : [...BASE_QUESTIONS];
+            activeQuestionIndex = 0;
+            revealedTiles.clear();
+            answeredState = {};
+            score = 0;
+            isWon = false;
+
+            document.getElementById('guess-input').value = '';
+            document.getElementById('guess-input').disabled = false;
+            document.getElementById('guess-btn').disabled = false;
+            document.getElementById('guess-feedback').textContent = '';
+            document.getElementById('win-modal').classList.add('hidden');
+            document.getElementById('win-modal').classList.remove('flex');
+
+            updateStats();
+            renderKeywordBoard();
+            renderQuestionTabs();
+            renderActiveQuestion();
+        }
+
+        function resetGame() {
+            initGame(true);
+        }
+
+        function updateStats() {
+            document.getElementById('revealed-count').textContent = revealedTiles.size;
+            document.getElementById('score-count').textContent = score;
+        }
+
+        // Render bảng 20 ô chữ cái tách theo từ
+        function renderKeywordBoard() {
+            const board = document.getElementById('keyword-board');
+            board.innerHTML = '';
+            let globalIdx = 0;
+
+            KEYWORD_WORDS.forEach(word => {
+                const wordGroup = document.createElement('div');
+                wordGroup.className = 'flex items-center gap-1.5 sm:gap-2';
+
+                for (let ch of word) {
+                    const idx = globalIdx;
+                    const tile = document.createElement('div');
+                    tile.id = `tile-${idx}`;
+                    tile.className = 'tile-perspective w-8 h-10 sm:w-11 sm:h-12 md:w-12 md:h-14 select-none';
+                    if (revealedTiles.has(idx)) {
+                        tile.classList.add('tile-flipped');
+                    }
+
+                    tile.innerHTML = `
+                        <div class="tile-inner">
+                            <div class="tile-front text-sm sm:text-base font-extrabold">${idx + 1}</div>
+                            <div class="tile-back text-base sm:text-xl md:text-2xl font-extrabold">${ch}</div>
+                        </div>
+                    `;
+                    wordGroup.appendChild(tile);
+                    globalIdx++;
+                }
+                board.appendChild(wordGroup);
+            });
+        }
+
+        // Mở ngẫu nhiên 1 ô chữ cái chưa mở
+        function revealRandomTile() {
+            const unrevealed = [];
+            for (let i = 0; i < 20; i++) {
+                if (!revealedTiles.has(i)) {
+                    unrevealed.push(i);
+                }
+            }
+            if (unrevealed.length === 0) return;
+
+            const randomIdx = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+            revealedTiles.add(randomIdx);
+
+            const tileEl = document.getElementById(`tile-${randomIdx}`);
+            if (tileEl) {
+                tileEl.classList.add('tile-flipped', 'tile-highlight');
+                setTimeout(() => tileEl.classList.remove('tile-highlight'), 1300);
+            }
+            updateStats();
+
+            if (revealedTiles.size === 20 && !isWon) {
+                triggerWin();
+            }
+        }
+
+        // Mở toàn bộ 20 ô chữ cái khi chiến thắng
+        function revealAllTiles() {
+            for (let i = 0; i < 20; i++) {
+                if (!revealedTiles.has(i)) {
+                    revealedTiles.add(i);
+                    const tileEl = document.getElementById(`tile-${i}`);
+                    if (tileEl) {
+                        setTimeout(() => {
+                            tileEl.classList.add('tile-flipped');
+                        }, i * 40);
+                    }
+                }
+            }
+            updateStats();
+        }
+
+        // Render 5 nút chuyển đổi Câu 1 - Câu 5
+        function renderQuestionTabs() {
+            const container = document.getElementById('question-tabs');
+            container.innerHTML = '';
+
+            questions.forEach((q, qIdx) => {
+                let answeredCount = 0;
+                let correctCount = 0;
+                q.statements.forEach((_, sIdx) => {
+                    const st = answeredState[`${qIdx}-${sIdx}`];
+                    if (st) {
+                        answeredCount++;
+                        if (st.isCorrect) correctCount++;
+                    }
+                });
+
+                const isActive = qIdx === activeQuestionIndex;
+                const isDone = answeredCount === 4;
+
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    activeQuestionIndex = qIdx;
+                    renderQuestionTabs();
+                    renderActiveQuestion();
+                };
+
+                let classes = 'btn-3d rounded-xl py-2.5 px-1 sm:px-3 font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 border-2 cursor-pointer transition ';
+                if (isActive) {
+                    classes += 'bg-blue-600 text-white border-blue-700 shadow-md scale-[1.02]';
+                } else if (isDone) {
+                    classes += 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100';
+                } else {
+                    classes += 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50';
+                }
+
+                btn.className = classes;
+                btn.innerHTML = `
+                    <span>Câu ${qIdx + 1}</span>
+                    <span class="text-[11px] font-semibold ${isActive ? 'text-blue-100' : isDone ? 'text-emerald-600' : 'text-slate-400'}">
+                        ${correctCount}/4 đúng
+                    </span>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // Render nội dung câu hỏi đang chọn
+        function renderActiveQuestion() {
+            const q = questions[activeQuestionIndex];
+            document.getElementById('q-badge').textContent = `Câu ${activeQuestionIndex + 1}`;
+            document.getElementById('q-source').textContent = q.source;
+            document.getElementById('q-passage').textContent = q.passage;
+
+            let answeredCount = 0;
+            const list = document.getElementById('q-statements');
+            list.innerHTML = '';
+
+            q.statements.forEach((stmt, sIdx) => {
+                const key = `${activeQuestionIndex}-${sIdx}`;
+                const st = answeredState[key];
+                if (st) answeredCount++;
+
+                const card = document.createElement('div');
+                card.id = `stmt-card-${sIdx}`;
+                card.className = 'rounded-xl border-2 p-4 transition-all ';
+
+                if (st) {
+                    card.className += st.isCorrect
+                        ? 'bg-emerald-50/70 border-emerald-300'
+                        : 'bg-rose-50/70 border-rose-300';
+                } else {
+                    card.className += 'bg-slate-50/70 border-slate-200 hover:border-blue-200';
+                }
+
+                // Nút ĐÚNG
+                let trueBtnClass = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm border-2 transition cursor-pointer flex items-center gap-1.5 ';
+                // Nút SAI
+                let falseBtnClass = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm border-2 transition cursor-pointer flex items-center gap-1.5 ';
+
+                if (!st) {
+                    trueBtnClass += 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-500 hover:text-white hover:border-emerald-500';
+                    falseBtnClass += 'bg-white text-rose-700 border-rose-300 hover:bg-rose-500 hover:text-white hover:border-rose-500';
+                } else {
+                    // Đã trả lời -> khóa nút
+                    if (st.userChoice === true) {
+                        trueBtnClass += st.isCorrect
+                            ? 'bg-emerald-600 text-white border-emerald-600 cursor-default'
+                            : 'bg-rose-600 text-white border-rose-600 cursor-default';
+                        falseBtnClass += 'bg-slate-100 text-slate-400 border-slate-200 cursor-default';
+                    } else {
+                        falseBtnClass += st.isCorrect
+                            ? 'bg-emerald-600 text-white border-emerald-600 cursor-default'
+                            : 'bg-rose-600 text-white border-rose-600 cursor-default';
+                        trueBtnClass += 'bg-slate-100 text-slate-400 border-slate-200 cursor-default';
+                    }
+                }
+
+                let feedbackHtml = '';
+                if (st) {
+                    feedbackHtml = `
+                        <div class="mt-3 pt-2.5 border-t ${st.isCorrect ? 'border-emerald-200 text-emerald-800' : 'border-rose-200 text-rose-800'} text-xs sm:text-sm flex items-start gap-2">
+                            <i class="fa-solid ${st.isCorrect ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-rose-600'} mt-0.5 text-base"></i>
+                            <div>
+                                <span class="font-bold">${st.isCorrect ? 'Chính xác!' : 'Chưa đúng!'}</span>
+                                Đáp án đúng là <strong>${stmt.answer ? 'ĐÚNG' : 'SAI'}</strong>.
+                                <span class="text-slate-700 block sm:inline"> ${stmt.explanation}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex items-start gap-2.5 flex-1">
+                            <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-800 font-extrabold text-sm flex items-center justify-center shrink-0 mt-0.5">
+                                ${stmt.label})
+                            </span>
+                            <p class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                                ${stmt.text}
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0 pl-9 md:pl-0">
+                            <button ${st ? 'disabled' : ''} onclick="answerStatement(${activeQuestionIndex}, ${sIdx}, true)" class="${trueBtnClass}">
+                                <i class="fa-solid fa-check"></i> ĐÚNG
+                            </button>
+                            <button ${st ? 'disabled' : ''} onclick="answerStatement(${activeQuestionIndex}, ${sIdx}, false)" class="${falseBtnClass}">
+                                <i class="fa-solid fa-xmark"></i> SAI
+                            </button>
+                        </div>
+                    </div>
+                    ${feedbackHtml}
+                `;
+                list.appendChild(card);
+            });
+
+            document.getElementById('q-progress').textContent = `${answeredCount}/4 ý`;
+        }
+
+        // Xử lý khi học sinh chọn ĐÚNG hoặc SAI
+        function answerStatement(qIdx, sIdx, userChoice) {
+            const key = `${qIdx}-${sIdx}`;
+            if (answeredState[key] || isWon) return;
+
+            const stmt = questions[qIdx].statements[sIdx];
+            const isCorrect = (userChoice === stmt.answer);
+
+            answeredState[key] = { userChoice, isCorrect };
+
+            if (isCorrect) {
+                score += 10;
+                playSound('correct');
+                revealRandomTile();
+            } else {
+                playSound('wrong');
+            }
+
+            renderQuestionTabs();
+            renderActiveQuestion();
+
+            // Hiệu ứng rung nhẹ nếu chọn sai
+            if (!isCorrect) {
+                const cardEl = document.getElementById(`stmt-card-${sIdx}`);
+                if (cardEl) {
+                    cardEl.classList.add('animate-shake');
+                    setTimeout(() => cardEl.classList.remove('animate-shake'), 450);
+                }
+            }
+        }
+
+        // Xử lý đoán ô đáp án bí mật
+        function handleGuess(event) {
+            event.preventDefault();
+            if (isWon) return;
+
+            const inputEl = document.getElementById('guess-input');
+            const feedbackEl = document.getElementById('guess-feedback');
+            const rawGuess = inputEl.value.trim();
+
+            if (!rawGuess) {
+                feedbackEl.textContent = 'Vui lòng nhập cụm từ bạn muốn đoán!';
+                feedbackEl.className = 'text-center text-sm font-semibold mt-2 min-h-[20px] text-amber-600';
+                return;
+            }
+
+            const normalizedGuess = removeVietnameseTones(rawGuess);
+            const isMatch = (normalizedGuess === FULL_ANSWER_NORMALIZED);
+
+            if (isMatch) {
+                // Thưởng thêm điểm cho các chữ cái chưa mở
+                const remaining = 20 - revealedTiles.size;
+                score += remaining * 10 + 50;
+                feedbackEl.textContent = 'Tuyệt vời! Bạn đã đoán đúng ô đáp án bí mật!';
+                feedbackEl.className = 'text-center text-sm font-bold mt-2 min-h-[20px] text-emerald-600';
+                triggerWin();
+            } else {
+                playSound('wrong');
+                feedbackEl.textContent = 'Chưa chính xác! Hãy thử lật thêm chữ cái và đoán lại nhé.';
+                feedbackEl.className = 'text-center text-sm font-semibold mt-2 min-h-[20px] text-rose-600';
+                inputEl.classList.add('animate-shake', 'border-rose-400');
+                setTimeout(() => inputEl.classList.remove('animate-shake', 'border-rose-400'), 450);
+            }
+        }
+
+        // Kích hoạt chiến thắng & bắn pháo hoa
+        function triggerWin() {
+            isWon = true;
+            document.getElementById('guess-input').disabled = true;
+            document.getElementById('guess-btn').disabled = true;
+            playSound('win');
+            revealAllTiles();
+
+            // Bắn pháo hoa confetti liên tục 2.5 giây
+            if (typeof confetti === 'function') {
+                const duration = 2500;
+                const end = Date.now() + duration;
+                (function frame() {
+                    confetti({
+                        particleCount: 5,
+                        angle: 60,
+                        spread: 55,
+                        origin: { x: 0 }
+                    });
+                    confetti({
+                        particleCount: 5,
+                        angle: 120,
+                        spread: 55,
+                        origin: { x: 1 }
+                    });
+                    if (Date.now() < end) {
+                        requestAnimationFrame(frame);
+                    }
+                }());
+            }
+
+            setTimeout(() => {
+                document.getElementById('win-score').textContent = score;
+                const modal = document.getElementById('win-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }, 900);
+        }
+
+        // Khởi chạy trò chơi khi trang tải xong
+        window.onload = function() {
+            initGame(false);
+        };
+    </script>
+</body>
+</html>
